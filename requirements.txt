@@ -5,4 +5,4 @@ plotly>=5.18.0
 nbformat>=5.9.0
 notebook>=7.0.0
 ipykernel>=6.29.0
-ipython>=8.0.0
+ipython>=8.0.0streamlit>=1.30.0

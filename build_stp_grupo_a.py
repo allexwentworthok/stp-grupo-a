@@ -9,6 +9,8 @@ from pathlib import Path
 
 import openpyxl
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 API = "https://apis.datos.gob.ar/series/api/series/"
 SEARCH = "https://apis.datos.gob.ar/series/api/search"
@@ -20,12 +22,24 @@ DATA_DIR = ROOT / "data" / "deuda"
 START = "2023-01-01"
 END = "2026-12-31"
 
+# Create a robust HTTP session with retries and backoff
+SESSION = requests.Session()
+retry_strategy = Retry(
+    total=5,
+    backoff_factor=1,
+    status_forcelist=[429, 500, 502, 503, 504],
+    allowed_methods=["GET"]
+)
+adapter = HTTPAdapter(max_retries=retry_strategy)
+SESSION.mount("http://", adapter)
+SESSION.mount("https://", adapter)
+
 
 def fetch_series(series_id, collapse=None, limit=5000):
     params = {"ids": series_id, "start_date": START, "end_date": END, "limit": limit}
     if collapse:
         params["collapse"] = collapse
-    r = requests.get(API, params=params, timeout=90)
+    r = SESSION.get(API, params=params, timeout=90)
     r.raise_for_status()
     data = r.json()
     pts = [(p[0][:7], p[1]) for p in data.get("data", []) if p[1] is not None]
@@ -34,7 +48,7 @@ def fetch_series(series_id, collapse=None, limit=5000):
 
 
 def series_meta(series_id):
-    r = requests.get(SEARCH, params={"q": series_id, "limit": 1}, timeout=30)
+    r = SESSION.get(SEARCH, params={"q": series_id, "limit": 1}, timeout=30)
     items = r.json().get("data", [])
     if not items:
         return {"id": series_id, "description": series_id, "source": "—", "units": "—", "dataset": "—"}
